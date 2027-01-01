@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tic Tac Toe</title>
+<meta name="claude:search" content="A two-player Tic Tac Toe game, also called noughts and crosses. Players take turns tapping a 3 by 3 board in a clean, simple style, with a running score.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--rule:#d9dee8;--ink:#1d2b53;--x:#1747c9;--o:#0b8a6a;--cut:#e0243a;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141b30;--rule:#243052;--ink:#e8edfb;--x:#8fb0ff;--o:#63e0bd;--cut:#ff6273;--card:#1d2742}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#141b30;--rule:#243052;--ink:#e8edfb;--x:#8fb0ff;--o:#63e0bd;--cut:#ff6273;--card:#1d2742}
+*{box-sizing:inherit}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Poppins,system-ui,sans-serif;text-align:center}
+main{max-width:360px;margin:0 auto;padding:24px 18px}
+h1{font-size:36px;margin:0}
+#status{font-size:20px}
+.wrap{position:relative;margin:18px 0}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--rule)}
+#board button{aspect-ratio:1;border:0;padding:0;background:var(--bg);font:600 56px Poppins,system-ui,sans-serif;color:var(--x);cursor:pointer}
+#board button.o{color:var(--o)}
+#board button.mark{animation:pop .3s ease-out}
+#board.draw{animation:shake .5s}
+#cut{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#cut line{stroke:var(--cut);stroke-width:.09;stroke-linecap:round;stroke-dasharray:5;animation:draw .6s ease-out}
+#cut[data-off]{display:none}
+#score{display:inline-block;padding:4px;font-size:18px;white-space:pre}
+.act{display:block;margin:8px auto;font:inherit;font-size:18px;padding:10px 26px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);cursor:pointer}
+button:focus-visible{outline:3px solid var(--cut);outline-offset:-3px}
+#banner{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));translate:-50% 0;background:var(--cut);color:var(--bg);font-size:18px;font-weight:bold;padding:8px 18px;border-radius:12px;white-space:nowrap;animation:zoom .45s .4s ease-out backwards;pointer-events:none;z-index:2}
+#banner[hidden]{display:none}
+.bit{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2s linear forwards}
+@keyframes pop{from{transform:scale(.3)}70%{transform:scale(1.1)}}
+@keyframes draw{from{stroke-dashoffset:5}}
+@keyframes shake{25%,75%{transform:translateX(-10px)}50%{transform:translateX(10px)}}
+@keyframes zoom{from{scale:0}70%{scale:1.15}}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.bit{display:none}}
+</style>
+</head>
+<body>
+<main>
+<div id="banner" role="status" hidden></div>
+<h1>Tic Tac Toe</h1>
+<p id="status" aria-live="polite"></p>
+<div class="wrap"><div id="board"></div><svg id="cut" viewBox="0 0 3 3" data-off aria-hidden="true"><line/></svg></div>
+<p id="score"></p>
+<button class="act" id="again">New game</button>
+<p style="font-size:14px;opacity:.7;margin-top:20px">Entity_264 By Praveen</p>
+</main>
+<script>
+const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const score={X:0,O:0};
+const $=id=>document.getElementById(id);
+let cells,turn,over;
+const btns=Array.from({length:9},(_,i)=>{
+  const b=document.createElement('button');
+  b.onclick=()=>play(i);
+  $('board').appendChild(b);
+  return b;
+});
+function showScore(){$('score').textContent='X: '+score.X+'    O: '+score.O;}
+let timer;
+function finish(msg,party){
+  $('status').textContent=msg;
+  $('banner').textContent=msg;
+  $('banner').hidden=false;
+  if(party){
+    for(let n=0;n<60;n++){
+      const p=document.createElement('i');
+      p.className='bit';
+      p.style.left=Math.random()*100+'vw';
+      p.style.background=['#ffd866','#8fd8ff','#ff7a90','#7ddc8a'][n%4];
+      p.style.animationDelay=Math.random()*.5+'s';
+      document.body.appendChild(p);
+    }
+  }else $('board').classList.add('draw');
+  timer=setTimeout(reset,2500);
+}
+function reset(){
+  clearTimeout(timer);
+  $('banner').hidden=true;
+  $('cut').setAttribute('data-off','');
+  $('board').classList.remove('draw');
+  document.querySelectorAll('.bit').forEach(p=>p.remove());
+  cells=Array(9).fill('');turn='X';over=false;
+  btns.forEach((b,i)=>{b.textContent='';b.className='';b.setAttribute('aria-label','Box '+(i+1));});
+  $('status').textContent="X's turn";
+  showScore();
+}
+function play(i){
+  if(over||cells[i])return;
+  cells[i]=turn;
+  btns[i].textContent=turn;
+  btns[i].setAttribute('aria-label','Box '+(i+1)+': '+turn);
+  btns[i].className=turn==='O'?'o mark':'mark';
+  const won=lines.find(l=>l.every(k=>cells[k]===turn));
+  if(won){
+    over=true;score[turn]++;showScore();
+    const pt=k=>[k%3+.5,Math.floor(k/3)+.5],a=pt(won[0]),c=pt(won[2]);
+    const dx=(c[0]-a[0])*.18,dy=(c[1]-a[1])*.18,ln=$('cut').firstElementChild;
+    [['x1',a[0]-dx],['y1',a[1]-dy],['x2',c[0]+dx],['y2',c[1]+dy]].forEach(([n,v])=>ln.setAttribute(n,v));
+    $('cut').removeAttribute('data-off');
+    finish(turn+' wins!',true);
+  }else if(cells.every(Boolean)){
+    over=true;finish("It's a draw",false);
+  }else{
+    turn=turn==='X'?'O':'X';
+    $('status').textContent=turn+"'s turn";
+  }
+}
+$('again').onclick=reset;
+reset();
+</script>
+</body>
+</html>
